@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电压互感器铁磁谐振 - 行波波形分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js">
+    </script>
+    <style>
+        :root {
+            --bg: #f5f6f8;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --text-secondary: #5a6c7d;
+            --border: #e0e5ea;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.10);
+            --accent: #3b6ff5;
+            --accent-hover: #2b54d4;
+            --phase-a: #e74c3c;
+            --phase-b: #27ae60;
+            --phase-c: #2980b9;
+            --slider-track: #dce3ea;
+            --slider-fill: #3b6ff5;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --transition: 0.2s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px 16px 40px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+
+        /* 头部 */
+        .header {
+            padding: 20px 28px 16px;
+            border-bottom: 1px solid var(--border);
+            background: linear-gradient(135deg, #fafbfc 0%, #f0f3f7 100%);
+        }
+        .header .title {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #1a1d23;
+            letter-spacing: -0.01em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .header .title .icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .header .subtitle {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            padding-left: 46px;
+        }
+
+        /* 波形图区域 */
+        .chart-wrapper {
+            padding: 8px 8px 4px;
+            position: relative;
+        }
+        #waveChart {
+            width: 100%;
+            height: 440px;
+            border-radius: var(--radius-sm);
+            cursor: crosshair;
+        }
+
+        /* 谐振状态指示 */
+        .status-bar {
+            display: flex;
+            gap: 16px;
+            padding: 6px 24px 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.78rem;
+            letter-spacing: 0.02em;
+            transition: all var(--transition);
+        }
+        .status-pill.normal {
+            background: #eafaf1;
+            color: #1e7e34;
+        }
+        .status-pill.resonance {
+            background: #fdf2e9;
+            color: #c0392b;
+        }
+        .status-pill.transition {
+            background: #fef9e7;
+            color: #b8860b;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse 1.5s infinite;
+        }
+        .status-dot.green {
+            background: #27ae60;
+            animation: none;
+        }
+        .status-dot.red {
+            background: #e74c3c;
+        }
+        .status-dot.orange {
+            background: #f39c12;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.45;
+                transform: scale(1.6);
+            }
+        }
+
+        /* 控制面板 */
+        .controls {
+            padding: 16px 28px 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px 28px;
+            border-top: 1px solid var(--border);
+            background: #fafbfc;
+        }
+        @media (max-width: 700px) {
+            .controls {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            #waveChart {
+                height: 320px;
+            }
+            .header .title {
+                font-size: 1.1rem;
+            }
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .control-group label {
+            font-weight: 650;
+            font-size: 0.9rem;
+            color: #1a1d23;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .control-group label .param-name {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .control-group label .param-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+        }
+        .param-icon.cable {
+            background: #e8f0fe;
+            color: #3b6ff5;
+        }
+        .param-icon.transformer {
+            background: #fef3e2;
+            color: #e67e22;
+        }
+        .param-value {
+            font-weight: 700;
+            font-size: 0.92rem;
+            min-width: 60px;
+            text-align: right;
+            color: var(--accent);
+            background: #eef3fb;
+            padding: 3px 10px;
+            border-radius: 14px;
+            letter-spacing: 0.01em;
+        }
+        .param-hint {
+            font-size: 0.72rem;
+            color: #8899aa;
+            margin-top: -2px;
+            padding-left: 2px;
+        }
+
+        /* 自定义滑块 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 10px;
+            border-radius: 6px;
+            background: var(--slider-track);
+            outline: none;
+            cursor: pointer;
+            transition: background var(--transition);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid var(--accent);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(59, 111, 245, 0.25);
+            transition: all var(--transition);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            border-color: var(--accent-hover);
+            box-shadow: 0 4px 16px rgba(59, 111, 245, 0.4);
+            transform: scale(1.05);
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.08);
+            border-color: #1a3f8f;
+        }
+        #cableSlider {
+            accent-color: #3b6ff5;
+        }
+        #trafoSlider {
+            accent-color: #e67e22;
+        }
+        #trafoSlider::-webkit-slider-thumb {
+            border-color: #e67e22;
+            box-shadow: 0 2px 8px rgba(230, 126, 34, 0.25);
+        }
+        #trafoSlider::-webkit-slider-thumb:hover {
+            border-color: #c0651f;
+            box-shadow: 0 4px 16px rgba(230, 126, 34, 0.4);
+        }
+
+        /* 预设按钮 */
+        .presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 0 28px 18px;
+        }
+        .presets span {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-right: 4px;
+            align-self: center;
+        }
+        .preset-btn {
+            padding: 6px 14px;
+            border-radius: 18px;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #4a5568;
+            transition: all var(--transition);
+            white-space: nowrap;
+            letter-spacing: 0.01em;
+        }
+        .preset-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: #f5f8fd;
+        }
+        .preset-btn.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* 图例提示 */
+        .legend-hint {
+            display: flex;
+            gap: 14px;
+            padding: 2px 24px 8px;
+            flex-wrap: wrap;
+            font-size: 0.78rem;
+            color: #6b7c8e;
+        }
+        .legend-hint span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .legend-hint .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        .dot.pha {
+            background: var(--phase-a);
+        }
+        .dot.phb {
+            background: var(--phase-b);
+        }
+        .dot.phc {
+            background: var(--phase-c);
+        }
+
+        /* 页脚 */
+        .footer-note {
+            padding: 10px 28px 16px;
+            font-size: 0.7rem;
+            color: #a0aec0;
+            text-align: center;
+            border-top: 1px solid #f0f2f5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <div class="title">
+                <span class="icon">⚡</span>
+                电压互感器铁磁谐振 · 行波波形
+            </div>
+            <div class="subtitle">基于ATP-EMTP仿真模型 | 三相电压波形实时分析</div>
+        </div>
+
+        <!-- 状态指示 -->
+        <div class="status-bar" id="statusBar">
+            <span id="statusPill" class="status-pill normal">
+                <span class="status-dot green"></span> 正常运行
+            </span>
+            <span style="font-size:0.78rem;" id="freqInfo">主导频率: 50.0 Hz</span>
+            <span style="font-size:0.78rem;" id="vpeakInfo">峰值电压: ~8.2 kV</span>
+        </div>
+
+        <!-- 波形图 -->
+        <div class="chart-wrapper">
+            <div id="waveChart"></div>
+        </div>
+
+        <!-- 图例提示 -->
+        <div class="legend-hint">
+            <span><span class="dot pha"></span> A相电压</span>
+            <span><span class="dot phb"></span> B相电压</span>
+            <span><span class="dot phc"></span> C相电压</span>
+        </div>
+
+        <!-- 预设场景 -->
+        <div class="presets" id="presets">
+            <span>📌 预设场景:</span>
+            <button class="preset-btn active" data-preset="normal">正常运行</button>
+            <button class="preset-btn" data-preset="fundamental">基频谐振</button>
+            <button class="preset-btn" data-preset="subharmonic">1/2分频谐振</button>
+            <button class="preset-btn" data-preset="chaotic">复杂谐振</button>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="controls">
+            <div class="control-group">
+                <label>
+                    <span class="param-name">
+                        <span class="param-icon cable">🔌</span> 电缆长度
+                    </span>
+                    <span class="param-value" id="cableVal">2.5 km</span>
+                </label>
+                <input type="range" id="cableSlider" min="0.1" max="10" step="0.05" value="2.5">
+                <span class="param-hint">调节对地电容 (影响谐振回路固有频率)</span>
+            </div>
+            <div class="control-group">
+                <label>
+                    <span class="param-name">
+                        <span class="param-icon transformer">🔧</span> 主变参数
+                    </span>
+                    <span class="param-value" id="trafoVal">中等 (50%)</span>
+                </label>
+                <input type="range" id="trafoSlider" min="5" max="100" step="1" value="50">
+                <span class="param-hint">调节系统阻尼与激励强度 (影响谐振激发条件)</span>
+            </div>
+        </div>
+
+        <!-- 页脚 -->
+        <div class="footer-note">
+            💡 拖动上方滑块可实时调节参数 &nbsp;|&nbsp; 基于非线性电感模型的时域仿真 (RK4数值积分) &nbsp;|&nbsp; 数据模拟自ATP-EMTP铁磁谐振场景
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ==================== DOM 引用 ====================
+            const chartDom = document.getElementById('waveChart');
+            const cableSlider = document.getElementById('cableSlider');
+            const trafoSlider = document.getElementById('trafoSlider');
+            const cableValEl = document.getElementById('cableVal');
+            const trafoValEl = document.getElementById('trafoVal');
+            const statusPill = document.getElementById('statusPill');
+            const freqInfo = document.getElementById('freqInfo');
+            const vpeakInfo = document.getElementById('vpeakInfo');
+            const presetButtons = document.querySelectorAll('.preset-btn');
+
+            // ==================== ECharts 初始化 ====================
+            const myChart = echarts.init(chartDom, null, {
+                devicePixelRatio: window.devicePixelRatio || 1,
+                renderer: 'canvas'
+            });
+
+            // ==================== 物理常量与仿真参数 ====================
+            const F_BASE = 50.0; // 基频 Hz
+            const OMEGA = 2.0 * Math.PI * F_BASE; // 角频率 rad/s
+            const V_BASE_PEAK = 8.165; // 相电压峰值 kV (10kV系统: 10/√3*√2 ≈ 8.165 kV)
+            const PU_TO_KV = V_BASE_PEAK; // pu -> kV 转换系数
+
+            // 仿真时间参数 (使用实际时间, 秒)
+            const DT = 4.0e-5; // 积分步长 40μs (每周期500点)
+            const T_TOTAL = 0.70; // 总仿真时间 0.7秒 (35个周期)
+            const T_DISCARD = 0.15; // 丢弃前0.15秒暂态 (约7.5个周期)
+            const NUM_STEPS = Math.floor(T_TOTAL / DT); // 总步数 ~17500
+            const DISPLAY_DECIMATE = 6; // 显示降采样因子 (每6步取1点, ~2000显示点/相)
+
+            // ==================== 非线性电感模型 ====================
+            // PT磁化曲线: i(ψ) = ψ / L_lin + γ * ψ^p
+            // 使用标幺值系统 (内部计算用pu, 显示时转换为kV)
+            // 在pu系统中: ω=1, 额定电压峰值=1.0, L_lin使得额定感抗≈1.0
+            const L_LIN_PU = 1.0; // 线性电感 pu
+            const NONLIN_EXP = 7; // 非线性指数 (典型铁磁谐振使用5-9次)
+            const NONLIN_GAMMA_BASE = 0.06; // 基础非线性系数
+
+            function calcInductorCurrent(psi_pu, gamma) {
+                // i = ψ/L_lin + γ*ψ^p
+                const linearPart = psi_pu / L_LIN_PU;
+                const nonlinPart = gamma * Math.pow(Math.abs(psi_pu), NONLIN_EXP) * Math.sign(psi_pu);
+                return linearPart + nonlinPart;
+            }
+
+            // ==================== RK4 单步积分 ====================
+            function rk4Step(psi, vc, t, e_t, R_pu, C_pu, gamma, dt_pu) {
+                // 状态: [psi, vc]
+                // dpsi/dt = e(t) - R*i(psi) - vc
+                // dvc/dt = i(psi) / C
+                function derivatives(psiVal, vcVal, excitation) {
+                    const iVal = calcInductorCurrent(psiVal, gamma);
+                    const dpsi = excitation - R_pu * iVal - vcVal;
+                    const dvc = iVal / C_pu;
+                    return [dpsi, dvc];
+                }
+
+                // RK4 四阶
+                const [k1_psi, k1_vc] = derivatives(psi, vc, e_t);
+                const [k2_psi, k2_vc] = derivatives(psi + 0.5 * dt_pu * k1_psi, vc + 0.5 * dt_pu * k1_vc, e_t);
+                const [k3_psi, k3_vc] = derivatives(psi + 0.5 * dt_pu * k2_psi, vc + 0.5 * dt_pu * k2_vc, e_t);
+                const [k4_psi, k4_vc] = derivatives(psi + dt_pu * k3_psi, vc + dt_pu * k3_vc, e_t);
+
+                const psi_new = psi + (dt_pu / 6.0) * (k1_psi + 2 * k2_psi + 2 * k3_psi + k4_psi);
+                const vc_new = vc + (dt_pu / 6.0) * (k1_vc + 2 * k2_vc + 2 * k3_vc + k4_vc);
+
+                return [psi_new, vc_new];
+            }
+
+            // ==================== 三相仿真 ====================
+            function runSimulation(cableLengthKm, trafoParamPercent) {
+                // --- 参数映射 ---
+                // 电缆长度 -> 对地电容 C_pu
+                // 长度 0.1~10 km 映射到 C_pu: 0.18 ~ 4.8 (使用指数映射)
+                const lenNorm = (cableLengthKm - 0.1) / (10.0 - 0.1); // 0~1
+                const C_pu = 0.18 * Math.exp(3.3 * lenNorm); // 0.18 ~ 4.87
+
+                // 主变参数 -> 系统阻尼R和非线性强度γ
+                // trafoParamPercent: 5~100
+                const trafoNorm = (trafoParamPercent - 5) / 95.0; // 0~1
+                // R_pu: 大阻尼(弱系统)→小阻尼(强系统) 范围 0.12 ~ 0.0015
+                const R_pu = 0.12 * Math.exp(-4.4 * trafoNorm) + 0.0015;
+                // gamma: 非线性强度随主变参数增大而增强
+                const gamma = NONLIN_GAMMA_BASE * (0.4 + 1.6 * trafoNorm);
+
+                // --- 三相电源 ---
+                // e_a = sin(ωt), e_b = sin(ωt-2π/3), e_c = sin(ωt+2π/3) [pu]
+                const phaseShift = [0.0, -2.0 * Math.PI / 3.0, 2.0 * Math.PI / 3.0];
+
+                // --- 初始条件 (模拟残余磁通不对称) ---
+                const initPsi = [0.08, -0.04, 0.03]; // 三相不同初始磁通
+                const initVc = [0.0, 0.0, 0.0];
+
+                // --- 分配存储 (仅存储降采样后的数据) ---
+                const totalDisplaySteps = Math.floor((T_TOTAL - T_DISCARD) / (DT * DISPLAY_DECIMATE));
+                const timeArray = new Array(totalDisplaySteps);
+                const voltagePU = [
+                    new Array(totalDisplaySteps),
+                    new Array(totalDisplaySteps),
+                    new Array(totalDisplaySteps)
+                ];
+
+                // --- 积分循环 ---
+                const dt_pu = DT * OMEGA; // 将实际时间步长转为pu时间步长
+                let psi = [...initPsi];
+                let vc = [...initVc];
+                let displayIdx = 0;
+                const discardSteps = Math.floor(T_DISCARD / DT);
+                const decimate = DISPLAY_DECIMATE;
+
+                for (let step = 0; step < NUM_STEPS; step++) {
+                    const t_actual = step * DT;
+                    const t_pu = t_actual * OMEGA;
+
+                    // 对每相进行RK4步进
+                    for (let ph = 0; ph < 3; ph++) {
+                        const e_t = Math.sin(t_pu + phaseShift[ph]); // pu值
+                        const [psiNew, vcNew] = rk4Step(psi[ph], vc[ph], t_pu, e_t, R_pu, C_pu, gamma, dt_pu);
+                        psi[ph] = psiNew;
+                        vc[ph] = vcNew;
+                    }
+
+                    // 存储显示数据
+                    if (step >= discardSteps && (step - discardSteps) % decimate === 0) {
+                        if (displayIdx < totalDisplaySteps) {
+                            timeArray[displayIdx] = t_actual;
+                            for (let ph = 0; ph < 3; ph++) {
+                                voltagePU[ph][displayIdx] = vc[ph];
+                            }
+                            displayIdx++;
+                        }
+                    }
+                }
+
+                // --- 转换为kV ---
+                const voltageKV = [
+                    voltagePU[0].map(v => v * PU_TO_KV),
+                    voltagePU[1].map(v => v * PU_TO_KV),
+                    voltagePU[2].map(v => v * PU_TO_KV)
+                ];
+
+                // --- 分析谐振特征 ---
+                const analysis = analyzeWaveform(voltageKV, timeArray);
+
+                return {
+                    time: timeArray,
+                    voltageKV: voltageKV,
+                    C_pu: C_pu,
+                    R_pu: R_pu,
+                    gamma: gamma,
+                    analysis: analysis
+                };
+            }
+
+            // ==================== 波形分析 ====================
+            function analyzeWaveform(voltageKV, timeArray) {
+                // 使用A相数据进行分析
+                const va = voltageKV[0];
+                const n = va.length;
+                if (n < 100) return { dominantFreq: 50, peakKV: 8.2, thd: 0, mode: 'normal' };
+
+                // 峰值
+                let peakKV = 0;
+                for (let i = 0; i < n; i++) {
+                    const absVal = Math.abs(va[i]);
+                    if (absVal > peakKV) peakKV = absVal;
+                }
+
+                // 简单FFT分析 (使用最后2048个点)
+                const fftSize = Math.min(2048, n);
+                const fftData = va.slice(n - fftSize);
+                const dt = timeArray[1] - timeArray[0];
+
+                // 计算FFT (简化: 使用Goertzel或直接做DFT在关键频率)
+                // 这里使用简单方法: 搜索主导频率
+                const fs = 1.0 / dt;
+                const freqsToCheck = [12.5, 16.67, 25, 33.33, 50, 75, 100, 125, 150, 200];
+                let maxMag = 0;
+                let dominantFreq = 50;
+
+                for (const f of freqsToCheck) {
+                    // Goertzel算法计算特定频率的幅度
+                    const omega = 2.0 * Math.PI * f / fs;
+                    const coeff = 2.0 * Math.cos(omega);
+                    let s0 = 0,
+                        s1 = 0,
+                        s2 = 0;
+                    for (let i = 0; i < fftSize; i++) {
+                        s0 = fftData[i] + coeff * s1 - s2;
+                        s2 = s1;
+                        s1 = s0;
+                    }
+                    const real = s1 - s2 * Math.cos(omega);
+                    const imag = s2 * Math.sin(omega);
+                    const mag = Math.sqrt(real * real + imag * imag) / fftSize;
+                    if (mag > maxMag) {
+                        maxMag = mag;
+                        dominantFreq = f;
+                    }
+                }
+
+                // 判断谐振模式
+                let mode = 'normal';
+                if (peakKV > 14 && dominantFreq < 35 && dominantFreq > 15) {
+                    mode = 'subharmonic'; // 分频谐振
+                } else if (peakKV > 13 && dominantFreq >= 45 && dominantFreq <= 55) {
+                    mode = 'fundamental'; // 基频谐振
+                } else if (peakKV > 16 || (dominantFreq > 60 && dominantFreq < 200)) {
+                    mode = 'chaotic'; // 复杂/高频谐振
+                } else if (peakKV > 10 && dominantFreq >= 35 && dominantFreq <= 65) {
+                    mode = 'transition'; // 过渡状态
+                }
+
+                // 估计THD (简化)
+                let thdEstimate = 0;
+                if (peakKV > 9) {
+                    thdEstimate = Math.min(85, Math.round((peakKV - 8.2) / 8.2 * 100));
+                }
+
+                return {
+                    dominantFreq: Math.round(dominantFreq * 10) / 10,
+                    peakKV: Math.round(peakKV * 100) / 100,
+                    thd: thdEstimate,
+                    mode: mode
+                };
+            }
+
+            // ==================== 更新ECharts图表 ====================
+            function updateChart(simResult) {
+                const { time, voltageKV, analysis } = simResult;
+
+                const option = {
+                    animation: true,
+                    animationDuration: 300,
+                    animationEasing: 'cubicInOut',
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: {
+                            type: 'cross',
+                            crossStyle: { color: '#999' },
+                            label: {
+                                backgroundColor: 'rgba(30,35,45,0.9)',
+                                color: '#fff',
+                                fontSize: 11,
+                                borderRadius: 4,
+                                padding: [4, 8]
+                            }
+                        },
+                        valueFormatter: (value) => {
+                            if (value == null) return '-';
+                            return value.toFixed(3) + ' kV';
+                        },
+                        backgroundColor: 'rgba(255,255,255,0.96)',
+                        borderColor: '#d0d7de',
+                        borderWidth: 1,
+                        textStyle: { color: '#2c3e50', fontSize: 12 },
+                        extraCssText: 'box-shadow: 0 4px 20px rgba(0,0,0,0.12); border-radius:8px;'
+                    },
+                    legend: {
+                        data: ['A相电压', 'B相电压', 'C相电压'],
+                        top: 8,
+                        right: 20,
+                        textStyle: { fontSize: 12, color: '#4a5568' },
+                        itemWidth: 22,
+                        itemHeight: 3,
+                        itemGap: 18
+                    },
+                    grid: {
+                        left: 52,
+                        right: 36,
+                        top: 48,
+                        bottom: 38,
+                        borderColor: '#e8ecf1'
+                    },
+                    xAxis: {
+                        type: 'value',
+                        name: '时间 (秒)',
+                        nameLocation: 'middle',
+                        nameGap: 26,
+                        nameTextStyle: { fontSize: 12, color: '#6b7c8e', fontWeight: 500 },
+                        min: time[0],
+                        max: time[time.length - 1],
+                        axisLine: { lineStyle: { color: '#c0c8d2' } },
+                        axisTick: { lineStyle: { color: '#c0c8d2' } },
+                        axisLabel: {
+                            fontSize: 11,
+                            color: '#5a6c7d',
+                            formatter: (v) => v.toFixed(2) + ' s'
+                        },
+                        splitLine: {
+                            show: true,
+                            lineStyle: { color: '#eef1f5', type: 'dashed', width: 0.8 }
+                        },
+                        minorTick: { show: true, length: 4 },
+                        minorSplitLine: {
+                            show: true,
+                            lineStyle: { color: '#f7f9fb', type: 'dotted', width: 0.4 }
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '电压 (kV)',
+                        nameLocation: 'middle',
+                        nameGap: 40,
+                        nameTextStyle: { fontSize: 12, color: '#6b7c8e', fontWeight: 500 },
+                        axisLine: { lineStyle: { color: '#c0c8d2' } },
+                        axisTick: { lineStyle: { color: '#c0c8d2' } },
+                        axisLabel: {
+                            fontSize: 11,
+                            color: '#5a6c7d',
+                            formatter: (v) => v.toFixed(1)
+                        },
+                        splitLine: {
+                            show: true,
+                            lineStyle: { color: '#eef1f5', type: 'dashed', width: 0.8 }
+                        },
+                        // 标注额定电压范围
+                        markLine: {
+                            silent: true,
+                            symbol: 'none',
+                            lineStyle: { color: '#e0e0e0', type: 'dashed', width: 1 },
+                            data: [
+                                { yAxis: V_BASE_PEAK, label: { show: false } },
+                                { yAxis: -V_BASE_PEAK, label: { show: false } }
+                            ]
+                        }
+                    },
+                    series: [{
+                        name: 'A相电压',
+                        type: 'line',
+                        data: voltageKV[0].map((v, i) => [time[i], v]),
+                        smooth: false,
+                        symbol: 'none',
+                        lineStyle: { color: '#e74c3c', width: 1.5 },
+                        emphasis: { lineStyle: { width: 2.5 }, focus: 'series' },
+                        sampling: 'lttb',
+                        large: true,
+                        largeThreshold: 600
+                    }, {
+                        name: 'B相电压',
+                        type: 'line',
+                        data: voltageKV[1].map((v, i) => [time[i], v]),
+                        smooth: false,
+                        symbol: 'none',
+                        lineStyle: { color: '#27ae60', width: 1.5 },
+                        emphasis: { lineStyle: { width: 2.5 }, focus: 'series' },
+                        sampling: 'lttb',
+                        large: true,
+                        largeThreshold: 600
+                    }, {
+                        name: 'C相电压',
+                        type: 'line',
+                        data: voltageKV[2].map((v, i) => [time[i], v]),
+                        smooth: false,
+                        symbol: 'none',
+                        lineStyle: { color: '#2980b9', width: 1.5 },
+                        emphasis: { lineStyle: { width: 2.5 }, focus: 'series' },
+                        sampling: 'lttb',
+                        large: true,
+                        largeThreshold: 600
+                    }],
+                    dataZoom: [{
+                        type: 'inside',
+                        start: 0,
+                        end: 100,
+                        zoomOnMouseWheel: true,
+                        moveOnMouseMove: true,
+                        minSpan: 8
+                    }, {
+                        type: 'slider',
+                        start: 0,
+                        end: 100,
+                        height: 22,
+                        bottom: 6,
+                        borderColor: '#dde3ea',
+                        backgroundColor: '#f8f9fb',
+                        fillerColor: 'rgba(59,111,245,0.08)',
+                        handleStyle: { color: '#3b6ff5', size: 18 },
+                        textStyle: { fontSize: 10, color: '#6b7c8e' },
+                        showDetail: true,
+                        brushSelect: false
+                    }]
+                };
+
+                myChart.setOption(option, true); // notMerge=true 完全替换
+
+                // 更新状态指示
+                updateStatusBar(analysis);
+            }
+
+            // ==================== 更新状态栏 ====================
+            function updateStatusBar(analysis) {
+                const { dominantFreq, peakKV, mode } = analysis;
+                freqInfo.textContent = `主导频率: ${dominantFreq.toFixed(1)} Hz`;
+                vpeakInfo.textContent = `峰值电压: ~${peakKV.toFixed(1)} kV`;
+
+                const pill = statusPill;
+                const dot = pill.querySelector('.status-dot');
+                pill.className = 'status-pill';
+                dot.className = 'status-dot';
+
+                switch (mode) {
+                    case 'normal':
+                        pill.classList.add('normal');
+                        dot.classList.add('green');
+                        pill.innerHTML = '<span class="status-dot green"></span> 正常运行';
+                        break;
+                    case 'fundamental':
+                        pill.classList.add('resonance');
+                        dot.classList.add('red');
+                        pill.innerHTML = '<span class="status-dot red"></span> ⚠ 基频谐振';
+                        break;
+                    case 'subharmonic':
+                        pill.classList.add('resonance');
+                        dot.classList.add('red');
+                        pill.innerHTML = '<span class="status-dot red"></span> ⚠ 分频谐振';
+                        break;
+                    case 'chaotic':
+                        pill.classList.add('resonance');
+                        dot.classList.add('red');
+                        pill.innerHTML = '<span class="status-dot red"></span> ⚠ 复杂谐振';
+                        break;
+                    case 'transition':
+                        pill.classList.add('transition');
+                        dot.classList.add('orange');
+                        pill.innerHTML = '<span class="status-dot orange"></span> 过渡状态';
+                        break;
+                    default:
+                        pill.classList.add('normal');
+                        dot.classList.add('green');
+                        pill.innerHTML = '<span class="status-dot green"></span> 正常运行';
+                }
+                // 重新添加dot元素（因为innerHTML替换了）
+                const newDot = pill.querySelector('.status-dot');
+                if (newDot && mode === 'normal') {
+                    newDot.style.animation = 'none';
+                }
+            }
+
+            // ==================== 主更新函数 ====================
+            let currentSimResult = null;
+            let updateTimeout = null;
+
+            function triggerUpdate() {
+                const cableLength = parseFloat(cableSlider.value);
+                const trafoParam = parseInt(trafoSlider.value);
+
+                // 更新数值显示
+                cableValEl.textContent = cableLength.toFixed(2) + ' km';
+                trafoValEl.textContent = trafoParam + '%';
+
+                // 防抖
+                if (updateTimeout) clearTimeout(updateTimeout);
+                updateTimeout = setTimeout(() => {
+                    currentSimResult = runSimulation(cableLength, trafoParam);
+                    updateChart(currentSimResult);
+                    updateActivePreset(cableLength, trafoParam);
+                }, 40);
+            }
+
+            // ==================== 预设场景 ====================
+            const presets = {
+                'normal': { cable: 0.5, trafo: 15 },
+                'fundamental': { cable: 3.5, trafo: 70 },
+                'subharmonic': { cable: 6.5, trafo: 55 },
+                'chaotic': { cable: 8.5, trafo: 90 }
+            };
+
+            function applyPreset(presetName) {
+                const p = presets[presetName];
+                if (!p) return;
+                cableSlider.value = p.cable;
+                trafoSlider.value = p.trafo;
+                cableValEl.textContent = p.cable.toFixed(2) + ' km';
+                trafoValEl.textContent = p.trafo + '%';
+                // 立即更新
+                if (updateTimeout) clearTimeout(updateTimeout);
+                currentSimResult = runSimulation(p.cable, p.trafo);
+                updateChart(currentSimResult);
+                updateActivePreset(p.cable, p.trafo);
+            }
+
+            function updateActivePreset(cableLength, trafoParam) {
+                presetButtons.forEach(btn => {
+                    const presetName = btn.dataset.preset;
+                    const p = presets[presetName];
+                    if (p && Math.abs(p.cable - cableLength) < 0.15 && Math.abs(p.trafo - trafoParam) < 3) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            // ==================== 事件监听 ====================
+            cableSlider.addEventListener('input', triggerUpdate);
+            trafoSlider.addEventListener('input', triggerUpdate);
+
+            // 预设按钮
+            presetButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const presetName = btn.dataset.preset;
+                    applyPreset(presetName);
+                });
+            });
+
+            // 窗口大小调整
+            let resizeTimeout;
+            window.addEventListener('resize', () => {
+                if (resizeTimeout) clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    myChart.resize();
+                }, 150);
+            });
+
+            // 键盘快捷键
+            window.addEventListener('keydown', (e) => {
+                if (e.key === '1') applyPreset('normal');
+                if (e.key === '2') applyPreset('fundamental');
+                if (e.key === '3') applyPreset('subharmonic');
+                if (e.key === '4') applyPreset('chaotic');
+            });
+
+            // ==================== 初始加载 ====================
+            function init() {
+                const initCable = 2.5;
+                const initTrafo = 50;
+                cableSlider.value = initCable;
+                trafoSlider.value = initTrafo;
+                cableValEl.textContent = initCable.toFixed(2) + ' km';
+                trafoValEl.textContent = initTrafo + '%';
+
+                // 显示加载状态
+                myChart.showLoading({
+                    text: '仿真计算中...',
+                    color: '#3b6ff5',
+                    maskColor: 'rgba(255,255,255,0.7)',
+                    textColor: '#4a5568',
+                    fontSize: 14
+                });
+
+                // 使用setTimeout让loading动画显示出来
+                setTimeout(() => {
+                    currentSimResult = runSimulation(initCable, initTrafo);
+                    myChart.hideLoading();
+                    updateChart(currentSimResult);
+                    updateActivePreset(initCable, initTrafo);
+                }, 100);
+            }
+
+            init();
+
+            // ==================== 导出接口 ====================
+            console.log('✅ 电压互感器铁磁谐振波形分析页面已就绪');
+            console.log('   📊 三相波形实时仿真 | ATP-EMTP模型 | RK4数值积分');
+            console.log('   🎛️ 电缆长度: 0.1-10 km | 主变参数: 5-100%');
+            console.log('   ⌨️ 快捷键: 1-正常运行 2-基频谐振 3-分频谐振 4-复杂谐振');
+            console.log('   🖱️ 鼠标滚轮可缩放波形 | 拖拽可平移时间轴');
+
+            // 暴露方法到全局
+            window.ferroresonanceApp = {
+                getCurrentResult: () => currentSimResult,
+                applyPreset: applyPreset,
+                runSimulation: runSimulation,
+                updateChart: updateChart,
+                chart: myChart,
+                presets: presets
+            };
+        })();
+    </script>
+</body>
+</html>
